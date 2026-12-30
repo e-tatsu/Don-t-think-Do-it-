@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>1タスクタイマー</title>
+
+  <!-- iPhoneのホーム画面追加時にアプリ風にする設定 -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="1タスク">
+  <meta name="theme-color" content="#f2f5f0">
+
+  <style>
+    :root {
+      --bg: #f2f5f0;
+      --surface: #ffffff;
+      --text: #2c352d;
+      --muted: #6c7a6d;
+      --accent: #4e7355;
+      --accent-active: #3a5740;
+      --accent-soft: #e3ebe1;
+      --danger: #b85c4b;
+      --alert-bg: #f7dfd9;
+      --radius: 20px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      transition: background-color 0.4s ease;
+    }
+
+    body.finished {
+      animation: pulseBg 1.2s infinite alternate;
+    }
+
+    @keyframes pulseBg {
+      from { background-color: var(--bg); }
+      to   { background-color: var(--alert-bg); }
+    }
+
+    .app {
+      min-height: 100%;
+      padding: env(safe-area-inset-top, 24px) 20px env(safe-area-inset-bottom, 24px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      max-width: 440px;
+      margin: 0 auto;
+    }
+
+    .card {
+      width: 100%;
+      background: var(--surface);
+      border-radius: 28px;
+      padding: 28px 22px;
+      box-shadow: 0 10px 30px rgba(44, 53, 45, 0.06);
+      text-align: center;
+    }
+
+    .label {
+      font-size: 13px;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      margin-bottom: 14px;
+    }
+
+    /* 入力画面 */
+    .task-input {
+      width: 100%;
+      font-size: 19px;
+      padding: 16px 18px;
+      border-radius: var(--radius);
+      border: 1.5px solid #dce3da;
+      background: #fafbf9;
+      color: var(--text);
+      outline: none;
+      text-align: center;
+      margin-bottom: 24px;
+    }
+
+    .task-input:focus {
+      border-color: var(--accent);
+      background: #ffffff;
+    }
+
+    .task-input::placeholder {
+      color: #a3afa4;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .time-btn {
+      border: none;
+      border-radius: var(--radius);
+      padding: 20px 8px;
+      font-size: 20px;
+      font-weight: 600;
+      background: var(--accent);
+      color: #ffffff;
+      cursor: pointer;
+      transition: transform 0.08s ease, background-color 0.2s ease;
+    }
+
+    .time-btn span {
+      display: block;
+      font-size: 12px;
+      font-weight: 400;
+      opacity: 0.85;
+      margin-top: 2px;
+    }
+
+    .time-btn:active {
+      transform: scale(0.96);
+      background: var(--accent-active);
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 6px 0 0;
+    }
+
+    /* カウントダウン画面 */
+    .hidden {
+      display: none !important;
+    }
+
+    .active-task {
+      font-size: 20px;
+      font-weight: 600;
+      margin: 0 0 10px;
+      word-break: break-word;
+      min-height: 28px;
+    }
+
+    .timer-display {
+      font-size: 68px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      margin: 12px 0 28px;
+      color: var(--accent-active);
+    }
+
+    body.finished .timer-display {
+      color: var(--danger);
+    }
+
+    .control-row {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    .sub-btn {
+      flex: 1;
+      border: none;
+      border-radius: var(--radius);
+      padding: 15px 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--accent-soft);
+      color: var(--accent-active);
+    }
+
+    .sub-btn.danger {
+      background: #f3e4e0;
+      color: var(--danger);
+    }
+
+    .sub-btn:active {
+      opacity: 0.8;
+    }
+
+    .done-msg {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--danger);
+      margin-bottom: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+
+      <!-- ① 入力ビュー -->
+      <div id="setupView">
+        <div class="label">今やることは1つだけ</div>
+        <input
+          id="taskInput"
+          class="task-input"
+          type="text"
+          placeholder="例：メールを1通返す"
+          autocomplete="off"
+        >
+        <div class="btn-grid">
+          <button class="time-btn" data-min="10">10<span>分</span></button>
+          <button class="time-btn" data-min="20">20<span>分</span></button>
+          <button class="time-btn" data-min="30">30<span>分</span></button>
+        </div>
+        <p class="hint">入力しなくても、そのままボタンで始められます</p>
+      </div>
+
+      <!-- ② タイマー実行ビュー -->
+      <div id="timerView" class="hidden">
+        <div class="label" id="statusLabel">集中タイム</div>
+        <div class="active-task" id="activeTask"></div>
+        <div class="timer-display" id="timerDisplay">00:00</div>
+        <div class="done-msg hidden" id="doneMsg">時間です。ひと区切りつけましょう</div>
+
+        <div class="control-row" id="runningControls">
+          <button class="sub-btn" id="pauseBtn">一時停止</button>
+          <button class="sub-btn danger" id="cancelBtn">やめる</button>
+        </div>
+
+        <div class="control-row hidden" id="doneControls">
+          <button class="sub-btn" id="resetBtn">次をやる</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const setupView = document.getElementById('setupView');
+    const timerView = document.getElementById('timerView');
+    const taskInput = document.getElementById('taskInput');
+    const activeTask = document.getElementById('activeTask');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const statusLabel = document.getElementById('statusLabel');
+    const doneMsg = document.getElementById('doneMsg');
+    const runningControls = document.getElementById('runningControls');
+    const doneControls = document.getElementById('doneControls');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    let timerId = null;
+    let remainingSec = 0;
+    let endTime = 0;
+    let isPaused = false;
+    let audioCtx = null;
+
+    // iPhone Safariでも鳴りやすいWeb Audio APIの優しいアラーム音
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playChime() {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const notes = [523.25, 659.25, 783.99]; // ド・ミ・ソ
+      notes.forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.22);
+        gain.gain.setValueAtTime(0.001, now + i * 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.25, now + i * 0.22 + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.22 + 0.7);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.22);
+        osc.stop(now + i * 0.22 + 0.75);
+      });
+    }
+
+    function formatTime(sec) {
+      const s = Math.max(0, Math.ceil(sec));
+      const m = String(Math.floor(s / 60)).padStart(2, '0');
+      const r = String(s % 60).padStart(2, '0');
+      return `${m}:${r}`;
+    }
+
+    function startTimer(minutes) {
+      initAudio(); // ユーザータップ時に音声をアンロック
+      const title = taskInput.value.trim() || '今の1タスク';
+      activeTask.textContent = title;
+
+      remainingSec = minutes * 60;
+      endTime = Date.now() + remainingSec * 1000;
+      isPaused = false;
+      pauseBtn.textContent = '一時停止';
+
+      document.body.classList.remove('finished');
+      statusLabel.textContent = '集中タイム';
+      doneMsg.classList.add('hidden');
+      runningControls.classList.remove('hidden');
+      doneControls.classList.add('hidden');
+
+      setupView.classList.add('hidden');
+      timerView.classList.remove('hidden');
+
+      updateDisplay();
+      clearInterval(timerId);
+      timerId = setInterval(tick, 250);
+    }
+
+    function tick() {
+      if (isPaused) return;
+      const diff = (endTime - Date.now()) / 1000;
+      if (diff <= 0) {
+        remainingSec = 0;
+        updateDisplay();
+        finishTimer();
+      } else {
+        remainingSec = diff;
+        updateDisplay();
+      }
+    }
+
+    function updateDisplay() {
+      timerDisplay.textContent = formatTime(remainingSec);
+    }
+
+    function finishTimer() {
+      clearInterval(timerId);
+      document.body.classList.add('finished');
+      statusLabel.textContent = 'おつかれさまでした';
+      doneMsg.classList.remove('hidden');
+      runningControls.classList.add('hidden');
+      doneControls.classList.remove('hidden');
+      playChime();
+      setTimeout(playChime, 1600);
+    }
+
+    function backToSetup() {
+      clearInterval(timerId);
+      document.body.classList.remove('finished');
+      taskInput.value = '';
+      timerView.classList.add('hidden');
+      setupView.classList.remove('hidden');
+    }
+
+    document.querySelectorAll('.time-btn').forEach(btn => {
+      btn.addEventListener('click', () => startTimer(Number(btn.dataset.min)));
+    });
+
+    pauseBtn.addEventListener('click', () => {
+      if (!isPaused) {
+        isPaused = true;
+        remainingSec = Math.max(0, (endTime - Date.now()) / 1000);
+        pauseBtn.textContent = '再開';
+        statusLabel.textContent = '一時停止中';
+      } else {
+        isPaused = false;
+        endTime = Date.now() + remainingSec * 1000;
+        pauseBtn.textContent = '一時停止';
+        statusLabel.textContent = '集中タイム';
+      }
+    });
+
+    cancelBtn.addEventListener('click', backToSetup);
+    resetBtn.addEventListener('click', backToSetup);
+  </script>
+</body>
+</html>
